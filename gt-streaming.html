@@ -3080,6 +3080,7 @@
                 grid-template-columns: repeat(2, 1fr);
             }
         }
+
     </style>
 </head>
 
@@ -3131,12 +3132,16 @@
                         <button class="spd-btn" onclick="setPlaybackSpeed(2.00, this)">2.00x</button>
                     </div>
                     <div class="srv-btn-group">
-                        <button class="srv-btn active" id="srv-vidsrc"
+                        <button class="srv-btn active" id="srv-nxsha"
+                            onclick="changePlayerServer('nxsha.space')">nxsha.space (Mahalala)</button>
+                        <button class="srv-btn" id="srv-nxsha-all"
+                            onclick="changePlayerServer('nxsha.all')">nxsha.space (All)</button>
+                        <button class="srv-btn" id="srv-vidsrc"
                             onclick="changePlayerServer('vidsrc.sh')">vidsrc.sh</button>
-                        <button class="srv-btn" id="srv-vidsrcpro"
-                            onclick="changePlayerServer('vidsrc.pro')">vidsrc.pro</button>
-                        <button class="srv-btn" id="srv-vidsrcin"
-                            onclick="changePlayerServer('vidsrc.in')">vidsrc.in</button>
+                        <button class="srv-btn" id="srv-vidnest"
+                            onclick="changePlayerServer('vidnest.fun')">vidnest.fun</button>
+                        <button class="srv-btn" id="srv-111movies"
+                            onclick="changePlayerServer('111movies.net')">111movies.net</button>
                         <button class="srv-btn" id="srv-html5" onclick="changePlayerServer('html5')">HTML5 (Native
                             Speed)</button>
                     </div>
@@ -3168,30 +3173,30 @@
                 <h3 id="dlModalTitle"
                     style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:2px;color:var(--text);">
                     Download Options</h3>
-                <p style="color:var(--muted);font-size:.8rem;margin-top:2px;">Select resolution to begin high-speed
-                    download</p>
+                <p id="dlModalSub" style="color:var(--muted);font-size:.8rem;margin-top:2px;">Select a server or quality
+                    via Nxsha &amp; mirror providers</p>
             </div>
             <div class="dl-options-list">
                 <div class="dl-opt-card">
                     <div class="dl-opt-info">
-                        <strong>1080p Full HD</strong>
-                        <small>MP4 Format · Ultra High Quality (~2.2 GB)</small>
+                        <strong>Nxsha Direct Download (1080p / Multi-Quality)</strong>
+                        <small>nxsha.space/dl · Multiple resolutions &amp; audio tracks</small>
                     </div>
-                    <button class="dl-opt-btn" onclick="startDownload('1080p')">📥 Download 1080p</button>
+                    <button class="dl-opt-btn" onclick="startDownload('1080p', 'nxsha')">📥 Nxsha Download</button>
                 </div>
                 <div class="dl-opt-card">
                     <div class="dl-opt-info">
-                        <strong>720p HD</strong>
-                        <small>MP4 Format · Standard Quality (~1.1 GB)</small>
+                        <strong>Nxsha Watch &amp; Download (720p HD)</strong>
+                        <small>nxsha.space/watch · Built-in player + download servers</small>
                     </div>
-                    <button class="dl-opt-btn" onclick="startDownload('720p')">📥 Download 720p</button>
+                    <button class="dl-opt-btn" onclick="startDownload('720p', 'nxsha-watch')">📥 Nxsha Mirror</button>
                 </div>
                 <div class="dl-opt-card">
                     <div class="dl-opt-info">
-                        <strong>480p SD</strong>
-                        <small>MP4 Format · Fast Mobile (~500 MB)</small>
+                        <strong>VidSrc Backup Mirror (480p / Auto)</strong>
+                        <small>vidsrc.sh · Alternative embed source</small>
                     </div>
-                    <button class="dl-opt-btn" onclick="startDownload('480p')">📥 Download 480p</button>
+                    <button class="dl-opt-btn" onclick="startDownload('480p', 'vidsrc')">📥 VidSrc Mirror</button>
                 </div>
             </div>
         </div>
@@ -3620,6 +3625,8 @@
         const OMDB = 'https://www.omdbapi.com/';
         const JIKAN = 'https://api.jikan.moe/v4';
         const jikanCache = new Map();
+        const animeTmdbCache = new Map();
+        let currentAnimeContext = null;
 
         /* ═══════════════════════════════════
            STATE
@@ -4299,8 +4306,8 @@
       </div>
       ` : ''}
       <div style="font-size:.73rem;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <span style="color:var(--a);font-weight:700;">📡 VIDSRC LINK:</span>
-        <code style="background:var(--s1);padding:3px 8px;border-radius:5px;color:var(--text);border:1px solid var(--border);font-family:monospace;font-size:.72rem;">${type === 'tv' ? `https://vidsrc.sh/embed/tv/${m.id}/{season}/{episode}` : `https://vidsrc.sh/embed/movie/${m.id}`}</code>
+        <span style="color:var(--a);font-weight:700;">📡 STREAM LINK:</span>
+        <code style="background:var(--s1);padding:3px 8px;border-radius:5px;color:var(--text);border:1px solid var(--border);font-family:monospace;font-size:.72rem;word-break:break-all;">${buildEmbedUrl('nxsha.space', type, m.id, '{season}', '{episode}').replace(/%7B(season|episode)%7D/g, '{$1}')}</code>
       </div>
       <div class="dbtns">
         <button class="dbtn play" onclick="playFromDetail(${m.id},'${type}')"><span>▶</span>Watch Free</button>
@@ -4350,7 +4357,16 @@
         /* ═══════════════════════════════════
            VIDSRC STREAM PLAYER
         ═══════════════════════════════════ */
-        let currentPlayerState = { id: null, type: 'movie', season: 1, episode: 1, title: '', server: 'vidsrc.sh' };
+        const PLAYER_SERVERS = {
+            'nxsha.space': { btnId: 'srv-nxsha', badge: 'NXSHA · MAHALALA' },
+            'nxsha.all': { btnId: 'srv-nxsha-all', badge: 'NXSHA · ALL SERVERS' },
+            'vidsrc.sh': { btnId: 'srv-vidsrc', badge: 'VIDSRC.SH' },
+            'vidnest.fun': { btnId: 'srv-vidnest', badge: 'VIDNEST.FUN' },
+            '111movies.net': { btnId: 'srv-111movies', badge: '111MOVIES.NET' },
+            'html5': { btnId: 'srv-html5', badge: 'HTML5 Player' }
+        };
+
+        let currentPlayerState = { id: null, type: 'movie', season: 1, episode: 1, title: '', server: 'nxsha.space' };
 
         async function openPlayer(id, type = 'movie', season = 1, episode = 1, title = '') {
             currentPlayerState = {
@@ -4359,7 +4375,7 @@
                 season: parseInt(season) || 1,
                 episode: parseInt(episode) || 1,
                 title: title || '',
-                server: currentPlayerState.server || 'vidsrc.sh'
+                server: currentPlayerState.server || 'nxsha.space'
             };
 
             if (!currentPlayerState.title && id) {
@@ -4389,10 +4405,8 @@
 
             document.querySelectorAll('.srv-btn').forEach(b => b.classList.remove('active'));
             const curSrv = currentPlayerState.server;
-            if (curSrv === 'vidsrc.sh') document.getElementById('srv-vidsrc')?.classList.add('active');
-            else if (curSrv === 'vidsrc.pro') document.getElementById('srv-vidsrcpro')?.classList.add('active');
-            else if (curSrv === 'vidsrc.in') document.getElementById('srv-vidsrcin')?.classList.add('active');
-            else if (curSrv === 'html5') document.getElementById('srv-html5')?.classList.add('active');
+            const srvMeta = PLAYER_SERVERS[curSrv] || PLAYER_SERVERS['nxsha.space'];
+            document.getElementById(srvMeta.btnId)?.classList.add('active');
 
             updatePlayerSrc();
             document.getElementById('streamModal').classList.add('open');
@@ -4471,25 +4485,88 @@
             toast(`⚡ Playback Speed set to ${currentPlaybackSpeed.toFixed(2)}x`);
         }
 
+        function getParentOriginParam() {
+            if (typeof window !== 'undefined' && /^https?:$/.test(window.location?.protocol || '')) {
+                return window.location.origin;
+            }
+            return 'https://tamizh1309.github.io';
+        }
+
+        function buildNxshaQuery(type, id, season = 1, episode = 1, singleServer = true) {
+            const historyId = type === 'tv'
+                ? `myapp:tv:${id}:${season}:${episode}`
+                : `myapp:movie:${id}`;
+            const entries = {
+                autoplay: 'true',
+                muted: 'true',
+                fullscreen: 'true',
+                autoplayNext: 'true',
+                history: '1',
+                parent_origin: getParentOriginParam(),
+                history_id: historyId,
+                sub: 'hi',
+                lang: 'en',
+                disable_dl_button: 'true',
+                disable_app_ad: 'true',
+                color: 'netflix'
+            };
+            if (singleServer) {
+                entries.server = 'Mahalala - [Multi-Lang]';
+                entries.one_server = 'true';
+            }
+            return new URLSearchParams(entries).toString();
+        }
+
+        function buildEmbedUrl(server, type, id, season = 1, episode = 1) {
+            if (server === 'nxsha.space' || server === 'nxsha.all') {
+                const basePath = type === 'tv'
+                    ? `https://nxsha.space/embed/tv/${id}/${season}/${episode}`
+                    : `https://nxsha.space/embed/movie/${id}`;
+                return `${basePath}?${buildNxshaQuery(type, id, season, episode, server === 'nxsha.space')}`;
+            }
+            if (server === 'vidnest.fun') {
+                return type === 'tv'
+                    ? `https://vidnest.fun/tv/${id}/${season}/${episode}?autoplay=true`
+                    : `https://vidnest.fun/movie/${id}`;
+            }
+            if (server === '111movies.net') {
+                return type === 'tv'
+                    ? `https://111movies.net/tv/${id}/${season}/${episode}?autoplay=true`
+                    : `https://111movies.net/movie/${id}?autoplay=true`;
+            }
+            const domain = server || 'vidsrc.sh';
+            const basePath = type === 'tv'
+                ? `https://${domain}/embed/tv/${id}/${season}/${episode}`
+                : `https://${domain}/embed/movie/${id}`;
+            return `${basePath}?autoplay=true`;
+        }
+
+        function buildDownloadUrl(source, type, id, season = 1, episode = 1) {
+            if (source === 'nxsha') {
+                return type === 'tv'
+                    ? `https://nxsha.space/dl/tv/${id}/${season}/${episode}`
+                    : `https://nxsha.space/dl/movie/${id}`;
+            }
+            if (source === 'nxsha-watch') {
+                return type === 'tv'
+                    ? `https://nxsha.space/watch/tv/${id}/${season}/${episode}`
+                    : `https://nxsha.space/watch/movie/${id}`;
+            }
+            return type === 'tv'
+                ? `https://vidsrc.sh/embed/tv/${id}/${season}/${episode}`
+                : `https://vidsrc.sh/embed/movie/${id}`;
+        }
+
         function updatePlayerSrc() {
             const { id, type, season, episode, server } = currentPlayerState;
-            let url = '';
-            const domain = server || 'vidsrc.sh';
+            const domain = server || 'nxsha.space';
 
             const badge = document.getElementById('stServerBadge');
             if (badge) {
-                if (domain === 'html5') {
-                    badge.textContent = 'HTML5 Player';
-                } else {
-                    badge.textContent = domain.toUpperCase();
-                }
+                badge.textContent = (PLAYER_SERVERS[domain] && PLAYER_SERVERS[domain].badge) || domain.toUpperCase();
             }
 
-            if (type === 'tv') {
-                url = `https://${domain}/embed/tv/${id}/${season}/${episode}`;
-            } else {
-                url = `https://${domain}/embed/movie/${id}`;
-            }
+            const url = buildEmbedUrl(domain, type, id, season, episode);
 
             const iframe = document.getElementById('stIframe');
             if (iframe) {
@@ -4539,12 +4616,11 @@
                 nativeWrap.style.display = 'none';
                 if (nativeVid) nativeVid.pause();
 
-                if (srv === 'vidsrc.sh') document.getElementById('srv-vidsrc')?.classList.add('active');
-                if (srv === 'vidsrc.pro') document.getElementById('srv-vidsrcpro')?.classList.add('active');
-                if (srv === 'vidsrc.in') document.getElementById('srv-vidsrcin')?.classList.add('active');
+                const srvMeta = PLAYER_SERVERS[srv];
+                if (srvMeta) document.getElementById(srvMeta.btnId)?.classList.add('active');
 
                 updatePlayerSrc();
-                toast(`🔄 Switched server to ${srv}`);
+                toast(`🔄 Switched server to ${srvMeta ? srvMeta.badge : srv}`);
             }
         }
 
@@ -4564,12 +4640,18 @@
         /* ═══════════════════════════════════
            DOWNLOAD HANDLER
         ═══════════════════════════════════ */
-        let currentDownloadItem = { id: null, type: 'movie', title: '' };
+        let currentDownloadItem = { id: null, type: 'movie', season: 1, episode: 1, title: '' };
 
         function openDownload(id, type, title) {
-            currentDownloadItem = { id, type, title: title || 'Movie' };
+            const season = type === 'tv' ? (parseInt(document.getElementById('detailSeason')?.value) || 1) : 1;
+            const episode = type === 'tv' ? (parseInt(document.getElementById('detailEpisode')?.value) || 1) : 1;
+            currentDownloadItem = { id, type, season, episode, title: title || 'Movie' };
             const titleEl = document.getElementById('dlModalTitle');
-            if (titleEl) titleEl.textContent = `Download: ${currentDownloadItem.title}`;
+            if (titleEl) {
+                titleEl.textContent = type === 'tv'
+                    ? `Download: ${currentDownloadItem.title} (S${season} E${episode})`
+                    : `Download: ${currentDownloadItem.title}`;
+            }
             document.getElementById('downloadModal').classList.add('open');
         }
 
@@ -4577,11 +4659,11 @@
             document.getElementById('downloadModal').classList.remove('open');
         }
 
-        function startDownload(quality) {
-            const { id, type, title } = currentDownloadItem;
-            toast(`⚡ Preparing ${quality} download for ${title}...`);
+        function startDownload(quality, source = 'nxsha') {
+            const { id, type, season, episode, title } = currentDownloadItem;
+            toast(`⚡ Opening ${quality} download for ${title}...`);
 
-            const dlUrl = `https://vidsrc.sh/embed/${type}/${id}`;
+            const dlUrl = buildDownloadUrl(source, type, id, season, episode);
 
             const a = document.createElement('a');
             a.href = dlUrl;
@@ -4593,8 +4675,8 @@
 
             setTimeout(() => {
                 closeDownload();
-                toast(`✅ Download started for ${title} (${quality})`);
-            }, 1000);
+                toast(`✅ Download page opened for ${title} (${quality})`);
+            }, 800);
         }
 
         function populatePlayerSeasons(numSeasons, currentS) {
@@ -4954,6 +5036,118 @@
             toast('📖 Manga Filter: ' + (MANGA_PILLS.find(p => p.id === filterId)?.name || 'All'));
         }
 
+        function parseAnimeSeasonAndBase(title) {
+            const s = String(title || '').trim();
+            const m1 = s.match(/^(.*?)\s*(?:Season|Part|Cour)\s+(\d+)(?:\b.*)?$/i);
+            if (m1 && m1[1].trim().length > 2) return { base: m1[1].trim(), season: parseInt(m1[2], 10) || 1, subtitle: '' };
+            const m2 = s.match(/^(.*?)\s+(\d+)(?:st|nd|rd|th)\s+Season(?:\b.*)?$/i);
+            if (m2 && m2[1].trim().length > 2) return { base: m2[1].trim(), season: parseInt(m2[2], 10) || 1, subtitle: '' };
+            const colonIdx = s.indexOf(':');
+            if (colonIdx > 2 && colonIdx < s.length - 3) {
+                return { base: s.slice(0, colonIdx).trim(), season: 1, subtitle: s.slice(colonIdx + 1).trim() };
+            }
+            return { base: s, season: 1, subtitle: '' };
+        }
+
+        function scoreAnimeTmdbCandidate(item, expectedType, targetYear, queries) {
+            const title = (item.name || item.title || '').toLowerCase();
+            const orig = (item.original_name || item.original_title || '').toLowerCase();
+            const itemType = item.media_type || expectedType;
+            let score = 0;
+            if (itemType === expectedType) score += 40;
+            if (Array.isArray(item.genre_ids) && item.genre_ids.includes(16)) score += 35;
+            if (item.original_language === 'ja') score += 25;
+            const yr = parseInt((item.first_air_date || item.release_date || '').slice(0, 4), 10);
+            if (targetYear && yr) {
+                if (yr === targetYear) score += 25;
+                else if (Math.abs(yr - targetYear) <= 1) score += 12;
+            }
+            for (const q of queries) {
+                const ql = q.toLowerCase();
+                if (title === ql || orig === ql) { score += 50; break; }
+                if (title.includes(ql) || ql.includes(title)) { score += 20; break; }
+            }
+            score += Math.min(15, (item.popularity || 0) / 20);
+            return score;
+        }
+
+        async function resolveAnimeToTmdb(a) {
+            if (!a) return null;
+            const cacheKey = String(a.mal_id || a.title_english || a.title || '');
+            if (cacheKey && animeTmdbCache.has(cacheKey)) return animeTmdbCache.get(cacheKey);
+
+            const isMovie = String(a.type || '').toLowerCase() === 'movie';
+            const expectedType = isMovie ? 'movie' : 'tv';
+            const yr = Number(a.year || a.aired?.prop?.from?.year || 0);
+            const rawTitles = [...new Set([a.title_english, a.title, a.title_japanese].filter(Boolean))];
+            const parsed = rawTitles.map(parseAnimeSeasonAndBase);
+            let season = parsed.find(p => p.season > 1)?.season || 1;
+            const subtitles = parsed.map(p => p.subtitle).filter(Boolean);
+            const queries = [...new Set([...rawTitles, ...parsed.map(p => p.base)].filter(Boolean))].slice(0, 4);
+
+            const searchPath = isMovie ? '/search/movie' : '/search/tv';
+            const responses = await Promise.allSettled(
+                queries.map(q => tmdb(searchPath, { query: q, include_adult: 'false' }))
+            );
+            let allResults = [];
+            responses.forEach(res => {
+                if (res.status === 'fulfilled' && res.value?.results?.length) {
+                    allResults.push(...res.value.results.map(r => ({ ...r, media_type: expectedType })));
+                }
+            });
+
+            if (!allResults.length && queries[0]) {
+                try {
+                    const multi = await tmdb('/search/multi', { query: queries[0], include_adult: 'false' });
+                    if (multi?.results?.length) {
+                        allResults = multi.results.filter(r => r.media_type === 'tv' || r.media_type === 'movie');
+                    }
+                } catch { }
+            }
+
+            if (!allResults.length) return null;
+            const dedup = new Map();
+            for (const item of allResults) {
+                if (!dedup.has(item.id)) dedup.set(item.id, item);
+            }
+            const best = [...dedup.values()]
+                .map(item => ({ item, score: scoreAnimeTmdbCandidate(item, expectedType, yr, queries) }))
+                .sort((x, y) => y.score - x.score)[0]?.item;
+
+            if (!best) return null;
+            const finalType = best.media_type || expectedType;
+
+            if (finalType === 'tv') {
+                try {
+                    const details = await tmdb(`/tv/${best.id}`);
+                    const validSeasons = (details?.seasons || []).filter(s => s.season_number > 0);
+                    if (validSeasons.length) {
+                        const bySubtitle = subtitles.length
+                            ? validSeasons.find(s => subtitles.some(sub => (s.name || '').toLowerCase().includes(sub.toLowerCase())))
+                            : null;
+                        const byYear = yr
+                            ? validSeasons.find(s => Math.abs((parseInt((s.air_date || '').slice(0, 4), 10) || 0) - yr) <= 1)
+                            : null;
+                        if (bySubtitle) season = bySubtitle.season_number;
+                        else if (byYear && (season === 1 || !validSeasons.some(s => s.season_number === season))) {
+                            season = byYear.season_number;
+                        } else if (!validSeasons.some(s => s.season_number === season)) {
+                            season = validSeasons[validSeasons.length - 1].season_number;
+                        }
+                    }
+                } catch { }
+            }
+
+            const resolved = {
+                id: best.id,
+                type: finalType,
+                season: finalType === 'movie' ? 1 : season,
+                matchedTitle: best.name || best.title || a.title_english || a.title || ''
+            };
+            if (cacheKey) animeTmdbCache.set(cacheKey, resolved);
+            return resolved;
+        }
+
         async function openAnimeDetail(id) {
             document.getElementById('detailModal').classList.add('open');
             document.getElementById('detailBox').innerHTML = `<button class="dcl" onclick="closeDetail()">✕</button><div style="padding:60px;text-align:center"><div class="spinner" style="width:28px;height:28px;border-width:3px;margin:0 auto"></div><p style="margin-top:12px;color:var(--muted);font-size:.83rem">Loading Anime details...</p></div>`;
@@ -4967,9 +5161,12 @@
                     a = FALLBACK_ANIME.find(x => x.mal_id == id);
                 }
                 if (!a) throw new Error("Anime not found");
-                const charRes = await jikan(`/anime/${id}/characters`).catch(() => null);
+                const [charRes, tmdbMatch] = await Promise.all([
+                    jikan(`/anime/${id}/characters`).catch(() => null),
+                    resolveAnimeToTmdb(a).catch(() => null)
+                ]);
                 const chars = charRes?.data || [];
-                renderAnimeDetail(a, chars);
+                renderAnimeDetail(a, chars, tmdbMatch);
                 pushCW({ id: a.mal_id, title: a.title_english || a.title, backdrop_path: a.images?.jpg?.large_image_url || a.images?.jpg?.image_url || '', media_type: 'anime', progress: 10 });
             } catch (e) {
                 console.error("openAnimeDetail error:", e);
@@ -4977,7 +5174,11 @@
             }
         }
 
-        function renderAnimeDetail(a, chars) {
+        function renderAnimeDetail(a, chars, tmdbMatch = null) {
+            currentAnimeContext = { anime: a, tmdb: tmdbMatch };
+            const resolvedType = tmdbMatch?.type || (String(a.type || '').toLowerCase() === 'movie' ? 'movie' : 'tv');
+            const resolvedId = tmdbMatch?.id || null;
+            const resolvedSeason = tmdbMatch?.season || 1;
             const title = a.title_english || a.title || '';
             const jpTitle = a.title_japanese ? `<span style="font-size:1.1rem;color:var(--purple);margin-left:8px;">${a.title_japanese}</span>` : '';
             const synonyms = (a.title_synonyms || []).length ? `<div style="font-size:.76rem;color:var(--muted);margin-bottom:8px;">Also known as: ${a.title_synonyms.join(', ')}</div>` : '';
@@ -5054,6 +5255,7 @@
         ${endings.length ? `<div>🎵 <strong style="color:var(--text)">Endings:</strong> ${endings.join(' · ')}</div>` : ''}
       </div>
       ` : ''}
+      ${resolvedType !== 'movie' ? `
       <div class="ep-selector-bar">
         <div class="ep-select-group">
           <label>Episode:</label>
@@ -5061,11 +5263,20 @@
             ${Array.from({ length: a.episodes || 24 }, (_, i) => `<option value="${i + 1}">Episode ${i + 1}</option>`).join('')}
           </select>
         </div>
+        ${resolvedId ? `<span style="font-size:.75rem;color:var(--muted);">Season ${resolvedSeason} · TMDB #${resolvedId}</span>` : ''}
       </div>
+      ` : (resolvedId ? `<div style="font-size:.75rem;color:var(--muted);margin-bottom:10px;">🎬 Anime Movie · TMDB #${resolvedId}</div>` : '')}
+      ${resolvedId ? `
+      <div style="font-size:.73rem;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span style="color:var(--purple);font-weight:700;">📡 ANIME STREAM LINK:</span>
+        <code style="background:var(--s1);padding:3px 8px;border-radius:5px;color:var(--text);border:1px solid var(--border);font-family:monospace;font-size:.72rem;word-break:break-all;">${buildEmbedUrl('nxsha.space', resolvedType, resolvedId, resolvedSeason, '{episode}').replace(/%7B(season|episode)%7D/g, '{$1}')}</code>
+      </div>
+      ` : ''}
       <div class="dbtns">
         <button class="dbtn play" style="background:linear-gradient(135deg,var(--purple),#512da8);" onclick="playAnimeStream('${escQ(title)}', ${a.mal_id})"><span>▶</span>Watch Anime</button>
         ${trailer ? `<button class="dbtn trailer" onclick="playTrailer('${trailer}')">▷ Official Trailer</button>` : ''}
         <button class="dbtn add" id="dlistBtn" onclick='toggleList2(${JSON.stringify(mo).replace(/"/g, "'")})'>${inList ? '✓ In My List' : '♡ Add to List'}</button>
+        <button class="dbtn dl" onclick="openAnimeDownload('${escQ(title)}', ${a.mal_id})">📥 Download</button>
       </div>
       ${charList.length ? `<div class="dcast"><h3>Characters &amp; Voice Cast</h3><div class="cast-row">${charList.map(c => {
                 const vaName = c.voice_actors?.find(v => v.language === 'Japanese')?.person?.name || '';
@@ -5079,10 +5290,52 @@
     </div>`;
         }
 
-        function playAnimeStream(title, id) {
-            const ep = document.getElementById('animeEpisodeSelect')?.value || 1;
-            openPlayer(id, 'tv', 1, ep, `${title} - Episode ${ep}`);
-            toast(`🎌 Streaming Anime: ${title} (Ep ${ep})`);
+        async function ensureAnimeTmdb(malId, title) {
+            let match = animeTmdbCache.get(String(malId)) || (currentAnimeContext?.anime?.mal_id == malId ? currentAnimeContext.tmdb : null);
+            if (!match) {
+                const animeObj = (currentAnimeContext?.anime?.mal_id == malId && currentAnimeContext.anime)
+                    || FALLBACK_ANIME.find(x => x.mal_id == malId)
+                    || { mal_id: malId, title, title_english: title, type: 'TV' };
+                match = await resolveAnimeToTmdb(animeObj).catch(() => null);
+            }
+            return match;
+        }
+
+        async function playAnimeStream(title, malId) {
+            const ep = parseInt(document.getElementById('animeEpisodeSelect')?.value) || 1;
+            const match = await ensureAnimeTmdb(malId, title);
+            if (!match || !match.id) {
+                toast(`⚠ Could not resolve TMDB stream ID for "${title}"`);
+                return;
+            }
+            const displayTitle = match.type === 'movie'
+                ? title
+                : `${title} - S${match.season} E${ep}`;
+            openPlayer(match.id, match.type, match.season, ep, displayTitle);
+            toast(`🎌 Streaming Anime: ${displayTitle}`);
+        }
+
+        async function openAnimeDownload(title, malId) {
+            const ep = parseInt(document.getElementById('animeEpisodeSelect')?.value) || 1;
+            const match = await ensureAnimeTmdb(malId, title);
+            if (!match || !match.id) {
+                toast(`⚠ Could not resolve TMDB download ID for "${title}"`);
+                return;
+            }
+            currentDownloadItem = {
+                id: match.id,
+                type: match.type,
+                season: match.season,
+                episode: ep,
+                title: title || match.matchedTitle || 'Anime'
+            };
+            const titleEl = document.getElementById('dlModalTitle');
+            if (titleEl) {
+                titleEl.textContent = match.type === 'tv'
+                    ? `Download: ${currentDownloadItem.title} (S${match.season} E${ep})`
+                    : `Download: ${currentDownloadItem.title}`;
+            }
+            document.getElementById('downloadModal').classList.add('open');
         }
 
         async function openMangaDetail(id) {
