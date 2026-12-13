@@ -3,8 +3,18 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>TNSTREAMING — Free Movies & TV</title>
+    <meta name="description" content="TNSTREAMING — Free Movies, TV Shows, Anime &amp; Manga streaming discovery platform.">
+    <meta name="theme-color" content="#07070f">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="TNSTREAMING">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
     <link
         href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600;700;800&family=Barlow+Condensed:wght@400;600;700;800&display=swap"
         rel="stylesheet">
@@ -503,6 +513,28 @@
         .btn-free:hover {
             box-shadow: var(--glow);
             transform: translateY(-1px);
+        }
+
+        .btn-install {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, .07);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 13px;
+            border-radius: 8px;
+            font-size: .77rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all .2s;
+            white-space: nowrap;
+        }
+
+        .btn-install:hover {
+            border-color: var(--a);
+            color: var(--a);
+            background: rgba(229, 0, 0, .08);
         }
 
         /* ── HERO ── */
@@ -3272,6 +3304,7 @@
             </div>
             <div class="nic" onclick="toggleList()" title="My List" id="listIcon">♡<div class="ndot" id="ndot"></div>
             </div>
+            <button class="btn-install" id="installAppBtn" onclick="installPwaApp()" title="Install TNSTREAMING App">📲 Install App</button>
             <button class="btn-surprise" onclick="surpriseMe()" title="Random Top Rated Movie">🎲 Surprise Me</button>
             <button class="btn-free" onclick="openAuth()">Watch Free</button>
         </div>
@@ -5488,9 +5521,79 @@
         });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeDownload(); closePlayer(); closeDetail(); closeTrailer(); closeAuth(); clrSearch(); } });
 
-        /* init list dot */
+        /* ═══════════════════════════════════
+           PWA INSTALL & SERVICE WORKER
+        ═══════════════════════════════════ */
+        let deferredInstallPrompt = null;
+
+        function isPwaStandalone() {
+            return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function isIosBrowser() {
+            return /iphone|ipad|ipod/i.test(navigator.userAgent || '') && !window.MSStream;
+        }
+
+        function updateInstallButtonVisibility() {
+            const btn = document.getElementById('installAppBtn');
+            if (!btn) return;
+            if (isPwaStandalone()) {
+                btn.style.display = 'none';
+                return;
+            }
+            if (deferredInstallPrompt || isIosBrowser()) {
+                btn.style.display = 'inline-flex';
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            updateInstallButtonVisibility();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('installAppBtn');
+            if (btn) btn.style.display = 'none';
+            toast('📲 TNSTREAMING installed as an app!');
+        });
+
+        async function installPwaApp() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+                deferredInstallPrompt = null;
+                if (choice?.outcome === 'accepted') {
+                    toast('📲 Installing TNSTREAMING...');
+                }
+                updateInstallButtonVisibility();
+                return;
+            }
+            if (isIosBrowser()) {
+                toast('📲 Tap Share in Safari, then "Add to Home Screen"');
+            } else {
+                toast('📲 Use your browser menu → "Install TNSTREAMING"');
+            }
+        }
+
+        window.addEventListener('online', () => toast('✓ Back online'));
+        window.addEventListener('offline', () => toast('⚠ Offline mode — cached app shell active'));
+
+        if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => { });
+            });
+        }
+
+        /* init list dot & PWA shortcuts */
         document.addEventListener('DOMContentLoaded', () => {
             if (myList.length) document.getElementById('ndot').style.display = 'block';
+            updateInstallButtonVisibility();
+            const startTab = new URLSearchParams(location.search).get('tab');
+            if (startTab && ['movies', 'tv', 'anime', 'manga', 'trending'].includes(startTab)) {
+                setTimeout(() => setTab(startTab), 150);
+            }
         });
     </script>
 </body>

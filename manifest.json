@@ -1,17 +1,71 @@
 {
-  "name": "TN Streaming App",
-  "short_name": "TN",
+  "id": "./",
+  "name": "TNSTREAMING — Free Movies, TV & Anime",
+  "short_name": "TNSTREAMING",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#030306",
-  "theme_color": "#0b0b0f",
-  "description": "Movie and TV streaming dashboard with watchlist, recommendations, and offline browsing support.",
+  "orientation": "any",
+  "background_color": "#07070f",
+  "theme_color": "#07070f",
+  "description": "Free Movies, TV Shows, Anime & Manga streaming discovery platform with watchlist and offline app shell support.",
+  "categories": ["entertainment", "video"],
   "icons": [
     {
-      "src": "icon.svg",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Trending",
+      "short_name": "Trending",
+      "url": "./?tab=trending",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Movies",
+      "short_name": "Movies",
+      "url": "./?tab=movies",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "TV Shows",
+      "short_name": "TV Shows",
+      "url": "./?tab=tv",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Anime",
+      "short_name": "Anime",
+      "url": "./?tab=anime",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
